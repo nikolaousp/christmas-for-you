@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
+<meta name="theme-color" content="#06153b">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'self'; frame-src 'self' about:; base-uri 'none'; form-action 'none'">
+<title>Just for you</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;overflow:hidden;color:#fff5d4;background:radial-gradient(ellipse at 50% 30%,#163b96,#06153b 80%);font:1.03rem/1.6 Georgia,serif;text-align:center}
+main{max-width:28rem;padding:1.5rem}
+svg{width:5.5rem;color:#ffdb8c}
+h1{margin:.5rem 0;font:400 clamp(1.9rem,5vw,2.45rem)/1.15 Georgia,serif;text-wrap:balance}
+p{margin:1rem 0 0;color:#fff7e3;text-wrap:balance}
+iframe{display:block;position:fixed;inset:0;width:100%;height:100%;border:0;background:#06153b}
+</style>
+</head>
+<body>
+<main role="status">
+<svg viewBox="0 0 96 58" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+<path d="M35 26v-7a13 13 0 0 1 26 0v7"/>
+<rect x="29" y="26" width="38" height="27" rx="6"/>
+<circle cx="48" cy="38" r="2" fill="currentColor"/><path d="M48 40v4"/>
+<path stroke="none" fill="currentColor" d="M11 17Q12 25 18 26Q12 27 11 35Q10 27 4 26Q10 25 11 17M83 28Q84 36 90 37Q84 38 83 46Q82 38 76 37Q82 36 83 28M77 7Q78 12 82 13Q78 14 77 19Q76 14 72 13Q76 12 77 7"/>
+</svg>
+<h1>Just for you</h1>
+<p>Opening…</p>
+<noscript>Open the full link in a browser with JavaScript turned on.</noscript>
+</main>
+<script>
+'use strict';
+const heading = document.querySelector('h1');
+const message = document.querySelector('p');
+function notice(title, detail) {
+  heading.textContent = title;
+  message.textContent = detail;
+}
+async function openPage() {
+  const fragment = location.hash.slice(1);
+  if (!/^[A-Za-z0-9_-]{43}$/.test(fragment)) {
+    notice('You need the full link', 'Open the original link you received, including everything after the #.');
+    return;
+  }
+  if (!window.crypto?.subtle) {
+    notice('Try another browser', 'Open the full link in Safari, Chrome, Firefox or Edge using HTTPS.');
+    return;
+  }
+  let bytes;
+  try {
+    const response = await fetch('./gift.bin', {cache:'no-store',referrerPolicy:'no-referrer'});
+    if (!response.ok) throw new Error();
+    bytes = new Uint8Array(await response.arrayBuffer());
+  } catch {
+    notice('Couldn’t load the page', 'Check your connection, then refresh to try again.');
+    return;
+  }
+  try {
+    const raw = Uint8Array.from(atob(fragment.replaceAll('-', '+').replaceAll('_', '/') + '='), c => c.charCodeAt(0));
+    const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+    const clear = await crypto.subtle.decrypt({name:'AES-GCM', iv:bytes.subarray(0,12)}, key, bytes.subarray(12));
+    const frame = document.createElement('iframe');
+    frame.title = 'Your gift';
+    frame.referrerPolicy = 'no-referrer';
+    frame.addEventListener('load', () => {
+      if (frame.contentDocument?.title) document.title = frame.contentDocument.title;
+    });
+    frame.srcdoc = new TextDecoder('utf-8', {fatal:true}).decode(clear);
+    document.body.replaceChildren(frame);
+  } catch {
+    notice('This link didn’t open', 'Try opening the complete link from the original message.');
+  }
+}
+window.addEventListener('hashchange', () => location.reload());
+openPage();
+</script>
+</body>
+</html>
